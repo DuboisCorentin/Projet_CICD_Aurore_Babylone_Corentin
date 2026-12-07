@@ -65,7 +65,7 @@ jobs:
       # ${VAR,,} (bash) met la variable en minuscules.
       - name: Image name
         id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT # $GITHUB_OUTPUT attend key=value, donc on a name=......
 
       # Date de build, utilisée dans l'appli
       - name: Build date
@@ -90,6 +90,8 @@ jobs:
           target: production
           push: true
           tags: ${{ steps.image.outputs.name }}:${{ github.ref_name }}
+          # steps.image.outputs.name c'est le name sans majuscule qu'on a fait plus haut
+          # github.ref_name c'est le nom de la branche ou du tag qui a déclenché le workflow
           build-args: |
             APP_VERSION=${{ github.ref_name }}
             GIT_SHA=${{ github.sha }}
