@@ -93,7 +93,6 @@ jobs:
 
   # ---------------------------------------------------------------
   # Job 3 : construire l'image Docker (sans la publier)
-  # needs: test => ne démarre que si le job "test" a réussi
   # ---------------------------------------------------------------
   docker:
     needs: test

@@ -1,0 +1,105 @@
+# Activé à chaque push d'un tag qui commence par "v" (ex. v1.0.0)
+# on relance les tests puis on construit l'image Docker
+# puis on publie sur GitHub Container Registry (ghcr.io) avec la version.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# lire le code + écrire dans GitHub Packages
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+
+
+  # ---------------------------------------------------------------
+  # Job 1 : Lancer les tests
+  # ---------------------------------------------------------------
+  test:
+    runs-on: ubuntu-24.04
+
+    steps:
+      # Récupérer le code
+      - name: Get code
+        uses: actions/checkout@v7
+
+      # Installe Node avec la même version que dans le Dockerfile
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+          cache: npm
+
+      - name: install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm run test
+
+      # if: always() : le résumé s'écrit même si une étape a échoué
+      - name: Résumé
+        if: always()
+        run: |
+          echo "## Run tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Statut : **${{ job.status }}**" >> $GITHUB_STEP_SUMMARY
+          echo "- Version : \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit ID : \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+
+  # ---------------------------------------------------------------
+  # Job 2 : construire et publier l'image sur le registry github
+  # ---------------------------------------------------------------
+  publish:
+    needs: test
+    runs-on: ubuntu-24.04
+
+    steps:
+      # Récupérer le code
+      - name: Get code
+        uses: actions/checkout@v7
+
+      # le registry refuse les majuscules dans les tags. Le repo a des majuscules dans le nom donc il faut changer
+      # ${VAR,,} (bash) met la variable en minuscules.
+      - name: Image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
+
+      # Date de build, utilisée dans l'appli
+      - name: Build date
+        id: date
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_OUTPUT
+
+      # Connexion au registry github
+      #
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Construit l'étape "production" du Dockerfile et la publie.
+      # Cette fois on a push: true pour push sur le registr.
+      - name: Build and push docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: production
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ github.ref_name }}
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+            GIT_SHA=${{ github.sha }}
+            BUILD_DATE=${{ steps.date.outputs.value }}
+
+      - name: Résumé
+        if: always()
+        run: |
+          echo "## Publication de l'image" >> $GITHUB_STEP_SUMMARY
+          echo "- Statut : **${{ job.status }}**" >> $GITHUB_STEP_SUMMARY
+          echo "- Image : \`${{ steps.image.outputs.name }}:${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit ID : \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Date de build : ${{ steps.date.outputs.value }}" >> $GITHUB_STEP_SUMMARY
