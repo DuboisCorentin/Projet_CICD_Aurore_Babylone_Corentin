@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projet CI/CD</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Statut du déploiement</h1>
+    <p class="status"><span id="dot" class="dot"></span><span id="state">Vérification…</span></p>
+    <dl>
+      <dt>Version</dt><dd id="version">–</dd>
+      <dt>Commit</dt><dd id="commit">–</dd>
+      <dt>Build</dt><dd id="buildDate">–</dd>
+      <dt>En ligne depuis</dt><dd id="uptime">–</dd>
+    </dl>
+    <p class="hint">Mise à jour toutes les 10 secondes depuis /health</p>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
