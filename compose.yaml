@@ -1,0 +1,17 @@
+# Environnement de dev en local :
+#   docker compose up -d                 démarre le conteneur
+#   docker compose exec app npm run dev  lance le serveur -> http://localhost:8000
+#   docker compose exec app sh           ouvre un terminal dans le conteneur
+#   docker compose down                  arrête tout
+services:
+  app:
+    build:
+      context: .
+      target: development   # étape "development" du Dockerfile (FROM, USER, WORKDIR)
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/home/node
+    # sleep infinity est une commande qui fait rien mais qui ne s'arrete jamais
+    # elle garde le conteneur allumé
+    command: ["sleep", "infinity"]

@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.github
+.env
+.env.*
+*.log
+coverage
+Dockerfile
+.dockerignore
+compose*.yaml
+*.compose.yaml
+README.md
+LICENSE
