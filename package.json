@@ -1,0 +1,26 @@
+{
+  "name": "projet_cicd_aurore_babylone_corentin",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuboisCorentin/Projet_CICD_Aurore_Babylone_Corentin.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/DuboisCorentin/Projet_CICD_Aurore_Babylone_Corentin/issues"
+  },
+  "homepage": "https://github.com/DuboisCorentin/Projet_CICD_Aurore_Babylone_Corentin#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
