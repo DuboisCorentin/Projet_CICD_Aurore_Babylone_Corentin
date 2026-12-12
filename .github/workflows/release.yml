@@ -105,3 +105,59 @@ jobs:
           echo "- Image : \`${{ steps.image.outputs.name }}:${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- Commit ID : \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- Date de build : ${{ steps.date.outputs.value }}" >> $GITHUB_STEP_SUMMARY
+
+
+  # Job 3 : déployer l'image publiée et vérifier la version en ligne 
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions: {}
+    concurrency:
+      group: projet-cicd-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Déploiement sur le VPS
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          : "${SSH_PRIVATE_KEY:?Secret SSH_PRIVATE_KEY manquant}"
+          : "${SSH_KNOWN_HOSTS:?Secret SSH_KNOWN_HOSTS manquant}"
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          ssh -T -i "$ssh_dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            root@13.140.182.143 "deploy $GITHUB_REF_NAME"
+
+      - name: Vérifier la version en ligne
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://projet-cicd.ildevertapps.com
+
+          for attempt in {1..20}; do
+            if curl -fsS --max-time 5 "$url/health" |
+              jq -e --arg version "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
+                '.status == "ok" and .version == $version and .commit == $commit' >/dev/null; then
+              printf 'Version %s accessible sur %s\n' "$GITHUB_REF_NAME" "$url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "La version $GITHUB_REF_NAME ne répond pas sur $url" >&2
+          exit 1
