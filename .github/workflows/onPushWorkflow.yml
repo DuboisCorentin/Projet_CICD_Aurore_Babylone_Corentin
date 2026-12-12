@@ -1,0 +1,139 @@
+# Intégration continue : à chaque push (toutes les branches)
+# on teste puis on construit l'image Docker.
+# Si un test échoue, le job "docker" ne se lance pas et le workflow est rouge.
+name: CI
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------
+  # Job 1 : compiler pour avoir le build
+  # ---------------------------------------------------------------
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      # Récuperer le code
+      - name: Get code
+        uses: actions/checkout@v7
+
+      # Installe Node avec la meme version que dans le dockerfile
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+          cache: npm
+
+      - name: install dependencies
+        run: npm ci
+
+      - name: run build
+        run: npm run build
+
+      - name: Create artefact
+        uses: actions/upload-artifact@v7 
+        with:
+          name: application
+          path: dist/
+          if-no-files-found: error
+
+      # if: always() : le résumé s'écrit même si une étape a échoué
+      - name: Résumé
+        if: always()
+        run: |
+          echo "## Build project" >> $GITHUB_STEP_SUMMARY
+          echo "- Statut : **${{ job.status }}**" >> $GITHUB_STEP_SUMMARY
+          echo "- Ref : \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit ID : \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+
+  # ---------------------------------------------------------------
+  # Job 2 : Lancer les tests
+  # ---------------------------------------------------------------
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+
+    steps:
+      # Récupérer le code
+      - name: Get code
+        uses: actions/checkout@v7
+
+      # Récupérer l'artifact depuis le job précédent
+      - name: Get artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: application
+          path: dist/
+
+      # Installe Node
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+          cache: npm
+
+      - name: install dependencies
+        run: npm ci
+      
+      - name: Run tests
+        run: npm run test
+
+      # if: always() : le résumé s'écrit même si une étape a échoué
+      - name: Résumé
+        if: always()
+        run: |
+          echo "## Run tests" >> $GITHUB_STEP_SUMMARY
+          echo "- Statut : **${{ job.status }}**" >> $GITHUB_STEP_SUMMARY
+          echo "- Ref : \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit ID : \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+
+  # ---------------------------------------------------------------
+  # Job 3 : construire l'image Docker (sans la publier)
+  # ---------------------------------------------------------------
+  docker:
+    needs: test
+    runs-on: ubuntu-24.04
+
+    steps:
+      # Récupérer le code
+      - name: Get code
+        uses: actions/checkout@v7
+        
+      # Récupérer l'artifact depuis le job précédent
+      - name: Get artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: application
+          path: dist/
+
+      # Date de build, utilisée dans l'appli
+      - name: Build date
+        id: date
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_OUTPUT
+
+      # Construit l'étape "production" du Dockerfile avec les infos de version.
+      # push: false => on envoie pas le package dans un repository, on ne fait que build l'image Docker
+      # La publication se fait dans un autre workflow.
+      - name: Build docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: production
+          push: false
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+            GIT_SHA=${{ github.sha }}
+            BUILD_DATE=${{ steps.date.outputs.value }}
+
+      - name: Résumé
+        if: always()
+        run: |
+          echo "## Build docker image" >> $GITHUB_STEP_SUMMARY
+          echo "- Statut : **${{ job.status }}**" >> $GITHUB_STEP_SUMMARY
+          echo "- Ref : \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit ID : \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Date de build : ${{ steps.date.outputs.value }}" >> $GITHUB_STEP_SUMMARY
